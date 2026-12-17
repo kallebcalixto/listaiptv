@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Extrator de Playlist</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      background-color: #121212;
+      color: #f0f0f0;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: #ff7b00;
+      margin-bottom: 5px;
+    }
+    p.sub {
+      color: #aaa;
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+    .upload-box {
+      border: 2px dashed #555;
+      background: #1e1e1e;
+      padding: 30px;
+      text-align: center;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .upload-box:hover {
+      border-color: #ff7b00;
+      background: #252525;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .controles {
+      display: none;
+      margin-top: 20px;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .controles input[type="text"] {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #fff;
+      width: 280px;
+    }
+    .botoes {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      color: #fff;
+      transition: 0.2s;
+    }
+    .btn-csv { background: #2e7d32; }
+    .btn-csv:hover { background: #388e3c; }
+    .btn-txt { background: #1565c0; }
+    .btn-txt:hover { background: #1976d2; }
+    .btn-json { background: #6a1b9a; }
+    .btn-json:hover { background: #7b1fa2; }
+    .btn-copiar { background: #ef6c00; }
+    .btn-copiar:hover { background: #f57c00; }
+
+    .status {
+      margin-top: 15px;
+      font-weight: bold;
+      color: #4caf50;
+    }
+    .tabela-container {
+      margin-top: 15px;
+      max-height: 550px;
+      overflow-y: auto;
+      border-radius: 8px;
+      border: 1px solid #333;
+      display: none;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #1a1a1a;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #2c2c2c;
+      font-size: 14px;
+    }
+    th {
+      background: #252525;
+      color: #ff7b00;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover {
+      background: #262626;
+    }
+    td.link-col {
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #64b5f6;
+    }
+    td.link-col a {
+      color: #64b5f6;
+      text-decoration: none;
+    }
+    td.link-col a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Extrator de Conteúdo de Playlist</h1>
+  <p class="sub">Selecione ou arraste o arquivo <strong>playlist_2121764733_plus</strong> (M3U, M3U8, PLS ou TXT) para extrair tudo na hora.</p>
+
+  <label class="upload-box" id="dropArea">
+    <input type="file" id="fileInput">
+    <h2>Clique aqui ou arraste o arquivo da playlist</h2>
+    <p>Funciona direto no navegador — nenhum dado é enviado para a internet</p>
+  </label>
+
+  <div class="status" id="status"></div>
+
+  <div class="controles" id="controles">
+    <input type="text" id="busca" placeholder="Filtrar por nome, categoria ou link...">
+    <div class="botoes">
+      <button class="btn-csv" onclick="baixarCSV()">Baixar Excel (CSV)</button>
+      <button class="btn-txt" onclick="baixarTXT()">Baixar TXT</button>
+      <button class="btn-json" onclick="baixarJSON()">Baixar JSON</button>
+      <button class="btn-copiar" onclick="copiarLinks()">Copiar Só os Links</button>
+    </div>
+  </div>
+
+  <div class="tabela-container" id="tabelaContainer">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Categoria</th>
+          <th>Nome</th>
+          <th>Link / Conteúdo</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaCorpo"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let dadosExtraidos = [];
+
+  const fileInput = document.getElementById('fileInput');
+  const dropArea = document.getElementById('dropArea');
+  const statusEl = document.getElementById('status');
+  const controlesEl = document.getElementById('controles');
+  const tabelaContainer = document.getElementById('tabelaContainer');
+  const tabelaCorpo = document.getElementById('tabelaCorpo');
+  const buscaInput = document.getElementById('busca');
+
+  // Eventos de arrastar e soltar
+  dropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = '#ff7b00';
+  });
+  dropArea.addEventListener('dragleave', () => {
+    dropArea.style.borderColor = '#555';
+  });
+  dropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = '#555';
+    if (e.dataTransfer.files.length > 0) {
+      processarArquivo(e.dataTransfer.files[0]);
+    }
+  });
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      processarArquivo(e.target.files[0]);
+    }
+  });
+
+  buscaInput.addEventListener('input', () => {
+    const termo = buscaInput.value.toLowerCase();
+    const filtrados = dadosExtraidos.filter(item =>
+      item.categoria.toLowerCase().includes(termo) ||
+      item.nome.toLowerCase().includes(termo) ||
+      item.link.toLowerCase().includes(termo)
+    );
+    renderizarTabela(filtrados);
+  });
+
+  function processarArquivo(arquivo) {
+    statusEl.textContent = `Lendo "${arquivo.name}"...`;
+    const leitor = new FileReader();
+
+    leitor.onload = function(evento) {
+      const texto = evento.target.result;
+      extrairDados(texto);
+    };
+
+    leitor.readAsText(arquivo, 'UTF-8');
+  }
+
+  function extrairDados(conteudo) {
+    const linhas = conteudo.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+    dadosExtraidos = [];
+
+    // Formato M3U / M3U8
+    if (linhas.some(l => l.startsWith('#EXTM3U') || l.startsWith('#EXTINF'))) {
+      let nome = 'Sem nome';
+      let categoria = 'Geral';
+      let logo = '';
+
+      for (const linha of linhas) {
+        if (linha.startsWith('#EXTINF:')) {
+          const ultimaVirgula = linha.lastIndexOf(',');
+          if (ultimaVirgula !== -1) {
+            nome = linha.substring(ultimaVirgula + 1).trim();
+          }
+          const matchGrupo = linha.match(/group-title="([^"]*)"/i);
+          categoria = matchGrupo ? matchGrupo[1].trim() : 'Geral';
+
+          const matchLogo = linha.match(/tvg-logo="([^"]*)"/i);
+          logo = matchLogo ? matchLogo[1].trim() : '';
+        } else if (!linha.startsWith('#')) {
+          dadosExtraidos.push({
+            categoria,
+            nome,
+            link: linha,
+            logo
+          });
+          nome = 'Sem nome';
+          categoria = 'Geral';
+          logo = '';
+        }
+      }
+    }
+    // Formato PLS
+    else if (linhas.some(l => l.toLowerCase().startsWith('[playlist]'))) {
+      const mapa = {};
+      for (const linha of linhas) {
+        const mFile = linha.match(/^File(\d+)=(.+)$/i);
+        const mTitle = linha.match(/^Title(\d+)=(.+)$/i);
+        if (mFile) {
+          mapa[mFile[1]] = mapa[mFile[1]] || {};
+          mapa[mFile[1]].link = mFile[2].trim();
+        } else if (mTitle) {
+          mapa[mTitle[1]] = mapa[mTitle[1]] || {};
+          mapa[mTitle[1]].nome = mTitle[2].trim();
+        }
+      }
+      Object.keys(mapa).forEach(k => {
+        dadosExtraidos.push({
+          categoria: 'Playlist PLS',
+          nome: mapa[k].nome || `Item ${k}`,
+          link: mapa[k].link || '',
+          logo: ''
+        });
+      });
+    }
+    // Lista simples linha por linha
+    else {
+      linhas.forEach((linha, index) => {
+        dadosExtraidos.push({
+          categoria: 'Lista Simples',
+          nome: `Item ${index + 1}`,
+          link: linha,
+          logo: ''
+        });
+      });
+    }
+
+    if (dadosExtraidos.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Nenhum item encontrado ou o arquivo está vazio.';
+      return;
+    }
+
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos.`;
+    controlesEl.style.display = 'flex';
+    tabelaContainer.style.display = 'block';
+    renderizarTabela(dadosExtraidos);
+  }
+
+  function renderizarTabela(lista) {
+    // Limita a exibição inicial a 1000 itens para não travar o navegador se a lista for gigante
+    const limite = lista.slice(0, 1000);
+    tabelaCorpo.innerHTML = limite.map((item, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escaparHTML(item.categoria)}</td>
+        <td>${escaparHTML(item.nome)}</td>
+        <td class="link-col" title="${escaparHTML(item.link)}">
+          <a href="${escaparHTML(item.link)}" target="_blank">${escaparHTML(item.link)}</a>
+        </td>
+      </tr>
+    `).join('');
+
+    if (lista.length > 1000) {
+      tabelaCorpo.innerHTML += `
+        <tr>
+          <td colspan="4" style="text-align:center; color:#ff7b00;">
+            Mostrando os primeiros 1.000 de ${lista.length} itens. Use os botões acima para baixar a lista completa!
+          </td>
+        </tr>
+      `;
+    }
+  }
+
+  function escaparHTML(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[m]);
+  }
+
+  function baixarArquivo(conteudo, nomeArquivo, tipo) {
+    const blob = new Blob([conteudo], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nomeArquivo;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function baixarCSV() {
+    let csv = '\uFEFFCategoria;Nome;Link;Logo\n';
+    dadosExtraidos.forEach(item => {
+      csv += `"${item.categoria.replace(/"/g, '""')}";"${item.nome.replace(/"/g, '""')}";"${item.link.replace(/"/g, '""')}";"${item.logo.replace(/"/g, '""')}"\n`;
+    });
+    baixarArquivo(csv, 'playlist_extraida.csv', 'text/csv;charset=utf-8;');
+  }
+
+  function baixarTXT() {
+    const txt = dadosExtraidos.map(item =>
+      `[${item.categoria}] ${item.nome}\n${item.link}\n----------------------------------------`
+    ).join('\n');
+    baixarArquivo(txt, 'playlist_extraida.txt', 'text/plain;charset=utf-8;');
+  }
+
+  function baixarJSON() {
+    const json = JSON.stringify(dadosExtraidos, null, 2);
+    baixarArquivo(json, 'playlist_extraida.json', 'application/json;charset=utf-8;');
+  }
+
+  function copiarLinks() {
+    const links = dadosExtraidos.map(i => i.link).join('\n');
+    navigator.clipboard.writeText(links).then(() => {
+      alert(`${dadosExtraidos.length} links copiados para a área de transferência!`);
+    });
+  }
+</script>
+
+</body>
+</html>
