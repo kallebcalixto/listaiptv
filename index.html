@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Extrator e Gerador M3U (Modo Turbo)</title>
+  <title>Extrator e Gerador M3U (Modo Turbo + Categorias)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -89,6 +89,60 @@
       color: #ffcc80;
       user-select: none;
     }
+    /* Painel de Categorias */
+    .categorias-box {
+      display: none;
+      margin-top: 16px;
+      background: #1e1e1e;
+      border: 1px solid #ff7b00;
+      border-radius: 10px;
+      padding: 15px;
+    }
+    .categorias-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .categorias-topo h3 {
+      margin: 0;
+      color: #ff7b00;
+      font-size: 16px;
+    }
+    .categorias-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #262626;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.15s;
+    }
+    .cat-chip:hover {
+      border-color: #ff7b00;
+    }
+    .cat-chip input {
+      accent-color: #ff7b00;
+      cursor: pointer;
+    }
+    .cat-count {
+      color: #aaa;
+      font-size: 11px;
+    }
     .link-gerado-box {
       display: none;
       margin-top: 14px;
@@ -158,6 +212,10 @@
       font-weight: bold;
       color: #fff;
       transition: 0.2s;
+    }
+    .btn-pequeno {
+      padding: 6px 12px;
+      font-size: 12px;
     }
     .btn-converter { background: #ff7b00; color: #121212; }
     .btn-converter:hover { background: #ff9124; }
@@ -229,7 +287,7 @@
 
 <div class="container">
   <h1>Extrator e Gerador de Playlist M3U</h1>
-  <p class="sub">Cole seus links/texto ou envie um arquivo para gerar o conteúdo e o arquivo <strong>.M3U</strong> pronto para hospedar.</p>
+  <p class="sub">Cole seus links/texto ou envie um arquivo, <strong>escolha só as categorias que quer</strong> e baixe o <strong>.M3U</strong> leve.</p>
 
   <label class="upload-box" id="dropArea">
     <input type="file" id="fileInput">
@@ -243,7 +301,7 @@
     <div class="acao-rapida">
       <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
       <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
-      <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
+      <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U (Filtrado)</button>
       <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
       <label class="turbo-toggle">
         <input type="checkbox" id="modoTurbo" checked>
@@ -251,12 +309,24 @@
       </label>
     </div>
 
+    <!-- Filtro por Categorias -->
+    <div class="categorias-box" id="categoriasBox">
+      <div class="categorias-topo">
+        <h3 id="tituloCategorias">Filtrar por Categorias</h3>
+        <div class="botoes">
+          <button type="button" class="btn-novo-link btn-pequeno" onclick="marcarTodasCategorias(true)">Marcar Todas</button>
+          <button type="button" class="btn-limpar btn-pequeno" onclick="marcarTodasCategorias(false)">Desmarcar Todas</button>
+        </div>
+      </div>
+      <div class="categorias-grid" id="categoriasGrid"></div>
+    </div>
+
     <div class="link-gerado-box" id="linkGeradoBox">
       <strong>Link temporário do navegador (sessão atual):</strong>
       <input type="text" id="linkGeradoInput" readonly onclick="this.select()">
-      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou copie o código M3U abaixo e suba no seu host/GitHub.</small>
+      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou copie o código M3U abaixo e suba no seu GitHub.</small>
       <div class="acao-rapida">
-        <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+        <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Atualizar Link</button>
         <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Temporário</button>
         <button type="button" class="btn-copiar" onclick="copiarM3U()">Copiar Código .M3U</button>
         <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
@@ -296,7 +366,8 @@
 
 <script>
   let dadosExtraidos = [];
-  let ultimaListaGerada = [];
+  let categoriasSelecionadas = new Set();
+  let contagemCategorias = new Map();
   let ultimoBlobUrl = null;
   let timerBusca = null;
 
@@ -312,6 +383,9 @@
   const linkGeradoInput = document.getElementById('linkGeradoInput');
   const previewM3U = document.getElementById('previewM3U');
   const modoTurboEl = document.getElementById('modoTurbo');
+  const categoriasBox = document.getElementById('categoriasBox');
+  const categoriasGrid = document.getElementById('categoriasGrid');
+  const tituloCategorias = document.getElementById('tituloCategorias');
 
   // Eventos de arrastar e soltar
   dropArea.addEventListener('dragover', (e) => {
@@ -338,19 +412,73 @@
   buscaInput.addEventListener('input', () => {
     clearTimeout(timerBusca);
     timerBusca = setTimeout(() => {
-      const termo = buscaInput.value.trim().toLowerCase();
-      if (!termo) {
-        renderizarTabela(dadosExtraidos);
-        return;
-      }
-      const filtrados = dadosExtraidos.filter(item =>
+      atualizarVisualizacaoFiltrada();
+    }, 120);
+  });
+
+  function obterListaFiltrada() {
+    const termo = buscaInput.value.trim().toLowerCase();
+    return dadosExtraidos.filter(item => {
+      if (!categoriasSelecionadas.has(item.categoria)) return false;
+      if (!termo) return true;
+      return (
         item._catLower.includes(termo) ||
         item._nomeLower.includes(termo) ||
         item._linkLower.includes(termo)
       );
-      renderizarTabela(filtrados);
-    }, 120);
-  });
+    });
+  }
+
+  function atualizarVisualizacaoFiltrada() {
+    const filtrados = obterListaFiltrada();
+    tituloCategorias.textContent = `Filtrar por Categorias (${categoriasSelecionadas.size}/${contagemCategorias.size} marcadas — ${filtrados.length} canais)`;
+    renderizarTabela(filtrados);
+  }
+
+  function renderizarCategorias() {
+    contagemCategorias = new Map();
+    for (let i = 0; i < dadosExtraidos.length; i++) {
+      const cat = dadosExtraidos[i].categoria;
+      contagemCategorias.set(cat, (contagemCategorias.get(cat) || 0) + 1);
+    }
+
+    categoriasSelecionadas = new Set(contagemCategorias.keys());
+    const ordenadas = Array.from(contagemCategorias.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+    categoriasGrid.innerHTML = ordenadas.map(([cat, qtd]) => {
+      const escCat = escaparHTML(cat);
+      return `
+        <label class="cat-chip">
+          <input type="checkbox" checked data-cat="${escCat}" onchange="alternarCategoria(this)">
+          <span>${escCat}</span>
+          <span class="cat-count">(${qtd})</span>
+        </label>
+      `;
+    }).join('');
+
+    categoriasBox.style.display = 'block';
+    tituloCategorias.textContent = `Filtrar por Categorias (${categoriasSelecionadas.size}/${contagemCategorias.size} marcadas — ${dadosExtraidos.length} canais)`;
+  }
+
+  function alternarCategoria(checkbox) {
+    const cat = checkbox.getAttribute('data-cat');
+    if (checkbox.checked) {
+      categoriasSelecionadas.add(cat);
+    } else {
+      categoriasSelecionadas.delete(cat);
+    }
+    atualizarVisualizacaoFiltrada();
+  }
+
+  function marcarTodasCategorias(marcar) {
+    const checks = categoriasGrid.querySelectorAll('input[type="checkbox"]');
+    categoriasSelecionadas = new Set();
+    checks.forEach(chk => {
+      chk.checked = marcar;
+      if (marcar) categoriasSelecionadas.add(chk.getAttribute('data-cat'));
+    });
+    atualizarVisualizacaoFiltrada();
+  }
 
   function processarArquivo(arquivo) {
     const turbo = modoTurboEl.checked;
@@ -396,24 +524,16 @@
       return;
     }
 
-    const termo = buscaInput.value.trim().toLowerCase();
-    const listaParaLink = termo
-      ? dadosExtraidos.filter(item =>
-          item._catLower.includes(termo) ||
-          item._nomeLower.includes(termo) ||
-          item._linkLower.includes(termo)
-        )
-      : dadosExtraidos;
-
+    const listaParaLink = obterListaFiltrada();
     if (listaParaLink.length === 0) {
       statusEl.style.color = '#f44336';
-      statusEl.textContent = 'Nenhum item corresponde ao filtro atual para gerar o link.';
+      statusEl.textContent = 'Nenhuma categoria/item selecionado para gerar o link.';
       return;
     }
 
     atualizarLinkGerado(listaParaLink);
     statusEl.style.color = '#4caf50';
-    statusEl.textContent = `Novo conteúdo .M3U gerado com ${listaParaLink.length} itens!`;
+    statusEl.textContent = `Novo conteúdo .M3U gerado com ${listaParaLink.length} canais filtrados!`;
   }
 
   function adicionarItem(lista, categoria, nome, link, logo = '') {
@@ -433,7 +553,7 @@
     });
   }
 
-  function gerarConteudoM3U(lista = dadosExtraidos) {
+  function gerarConteudoM3U(lista) {
     const partes = ['#EXTM3U'];
     for (let i = 0; i < lista.length; i++) {
       const item = lista[i];
@@ -445,8 +565,7 @@
     return partes.join('\n') + '\n';
   }
 
-  function atualizarLinkGerado(lista = dadosExtraidos) {
-    ultimaListaGerada = lista;
+  function atualizarLinkGerado(lista) {
     if (ultimoBlobUrl) {
       URL.revokeObjectURL(ultimoBlobUrl);
       ultimoBlobUrl = null;
@@ -467,10 +586,13 @@
   }
 
   function copiarM3U() {
-    const lista = ultimaListaGerada.length > 0 ? ultimaListaGerada : dadosExtraidos;
-    if (lista.length === 0) return;
+    const lista = obterListaFiltrada();
+    if (lista.length === 0) {
+      alert('Nenhuma categoria/item selecionado.');
+      return;
+    }
     navigator.clipboard.writeText(gerarConteudoM3U(lista)).then(() => {
-      alert('Conteúdo .M3U copiado!');
+      alert(`Conteúdo .M3U copiado (${lista.length} canais)!`);
     });
   }
 
@@ -480,7 +602,10 @@
     fileInput.value = '';
     buscaInput.value = '';
     dadosExtraidos = [];
-    ultimaListaGerada = [];
+    categoriasSelecionadas = new Set();
+    contagemCategorias = new Map();
+    categoriasGrid.innerHTML = '';
+    categoriasBox.style.display = 'none';
     previewM3U.value = '';
     tabelaCorpo.innerHTML = '';
     controlesEl.style.display = 'none';
@@ -521,7 +646,6 @@
 
     const novaLista = [];
 
-    // Formato M3U / M3U8
     const ehM3U = linhas.some(l => l.startsWith('#EXTM3U') || l.startsWith('#EXTINF'));
     if (ehM3U) {
       let nome = 'Sem nome';
@@ -548,7 +672,6 @@
         }
       }
     }
-    // Formato PLS
     else if (linhas.some(l => l.toLowerCase().startsWith('[playlist]'))) {
       const mapa = {};
       for (let i = 0; i < linhas.length; i++) {
@@ -569,7 +692,6 @@
         adicionarItem(novaLista, 'Playlist PLS', mapa[k].nome || `Item ${k}`, mapa[k].link || '', '');
       }
     }
-    // Lista simples linha por linha
     else {
       for (let i = 0; i < linhas.length; i++) {
         const urls = extrairURLsRapido(linhas[i], turbo);
@@ -585,6 +707,7 @@
       statusEl.style.color = '#f44336';
       statusEl.textContent = 'Nenhum item encontrado ou o conteúdo está vazio.';
       linkGeradoBox.style.display = 'none';
+      categoriasBox.style.display = 'none';
       return;
     }
 
@@ -593,6 +716,7 @@
     statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos em ${tempoMs} ms.`;
     controlesEl.style.display = 'flex';
     tabelaContainer.style.display = 'block';
+    renderizarCategorias();
     atualizarLinkGerado(dadosExtraidos);
     renderizarTabela(dadosExtraidos);
   }
@@ -623,7 +747,7 @@
       fragmentos.push(`
         <tr>
           <td colspan="4" style="text-align:center; color:#ff7b00;">
-            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O arquivo .M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens!
+            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O arquivo .M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens filtrados!
           </td>
         </tr>
       `);
@@ -649,39 +773,43 @@
   }
 
   function baixarM3U() {
-    const lista = ultimaListaGerada.length > 0 ? ultimaListaGerada : dadosExtraidos;
+    const lista = obterListaFiltrada();
     if (lista.length === 0) {
       statusEl.style.color = '#f44336';
-      statusEl.textContent = 'Converta ou carregue uma lista primeiro para baixar o .M3U.';
+      statusEl.textContent = 'Selecione pelo menos uma categoria com canais para baixar o .M3U.';
       return;
     }
-    baixarArquivo(gerarConteudoM3U(lista), 'playlist_convertida.m3u', 'audio/x-mpegurl;charset=utf-8;');
+    baixarArquivo(gerarConteudoM3U(lista), 'lista.m3u', 'audio/x-mpegurl;charset=utf-8;');
   }
 
   function baixarCSV() {
+    const lista = obterListaFiltrada();
     let csv = '\uFEFFCategoria;Nome;Link;Logo\n';
-    dadosExtraidos.forEach(item => {
+    lista.forEach(item => {
       csv += `"${item.categoria.replace(/"/g, '""')}";"${item.nome.replace(/"/g, '""')}";"${item.link.replace(/"/g, '""')}";"${item.logo.replace(/"/g, '""')}"\n`;
     });
     baixarArquivo(csv, 'playlist_extraida.csv', 'text/csv;charset=utf-8;');
   }
 
   function baixarTXT() {
-    const txt = dadosExtraidos.map(item =>
+    const lista = obterListaFiltrada();
+    const txt = lista.map(item =>
       `[${item.categoria}] ${item.nome}\n${item.link}\n----------------------------------------`
     ).join('\n');
     baixarArquivo(txt, 'playlist_extraida.txt', 'text/plain;charset=utf-8;');
   }
 
   function baixarJSON() {
-    const json = JSON.stringify(dadosExtraidos.map(({ categoria, nome, link, logo }) => ({ categoria, nome, link, logo })), null, 2);
+    const lista = obterListaFiltrada();
+    const json = JSON.stringify(lista.map(({ categoria, nome, link, logo }) => ({ categoria, nome, link, logo })), null, 2);
     baixarArquivo(json, 'playlist_extraida.json', 'application/json;charset=utf-8;');
   }
 
   function copiarLinks() {
-    const links = dadosExtraidos.map(i => i.link).join('\n');
+    const lista = obterListaFiltrada();
+    const links = lista.map(i => i.link).join('\n');
     navigator.clipboard.writeText(links).then(() => {
-      alert(`${dadosExtraidos.length} links copiados para a área de transferência!`);
+      alert(`${lista.length} links copiados para a área de transferência!`);
     });
   }
 </script>
