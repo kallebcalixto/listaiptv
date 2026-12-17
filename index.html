@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Extrator de Playlist</title>
+  <title>Extrator e Gerador M3U</title>
   <style>
     * {
       box-sizing: border-box;
@@ -31,7 +31,7 @@
     .upload-box {
       border: 2px dashed #555;
       background: #1e1e1e;
-      padding: 30px;
+      padding: 24px;
       text-align: center;
       border-radius: 10px;
       cursor: pointer;
@@ -43,6 +43,57 @@
     }
     input[type="file"] {
       display: none;
+    }
+    .paste-box {
+      margin-top: 16px;
+      background: #1e1e1e;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #333;
+    }
+    .paste-box label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #ff7b00;
+    }
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #f0f0f0;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .acao-rapida {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .link-gerado-box {
+      display: none;
+      margin-top: 14px;
+      background: #172219;
+      border: 1px solid #2e7d32;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .link-gerado-box input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid #3b5e3e;
+      background: #0f1510;
+      color: #81c784;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      margin-top: 6px;
     }
     .controles {
       display: none;
@@ -77,6 +128,12 @@
       color: #fff;
       transition: 0.2s;
     }
+    .btn-converter { background: #ff7b00; color: #121212; }
+    .btn-converter:hover { background: #ff9124; }
+    .btn-novo-link { background: #2e7d32; }
+    .btn-novo-link:hover { background: #388e3c; }
+    .btn-m3u { background: #00838f; }
+    .btn-m3u:hover { background: #0097a7; }
     .btn-csv { background: #2e7d32; }
     .btn-csv:hover { background: #388e3c; }
     .btn-txt { background: #1565c0; }
@@ -85,6 +142,8 @@
     .btn-json:hover { background: #7b1fa2; }
     .btn-copiar { background: #ef6c00; }
     .btn-copiar:hover { background: #f57c00; }
+    .btn-limpar { background: #424242; }
+    .btn-limpar:hover { background: #555; }
 
     .status {
       margin-top: 15px;
@@ -138,8 +197,8 @@
 <body>
 
 <div class="container">
-  <h1>Extrator de Conteúdo de Playlist</h1>
-  <p class="sub">Selecione ou arraste o arquivo <strong>playlist_2121764733_plus</strong> (M3U, M3U8, PLS ou TXT) para extrair tudo na hora.</p>
+  <h1>Extrator e Gerador de Playlist M3U</h1>
+  <p class="sub">Cole seus links/texto ou envie um arquivo (M3U, M3U8, PLS ou TXT) para converter em 1 clique e gerar um link.</p>
 
   <label class="upload-box" id="dropArea">
     <input type="file" id="fileInput">
@@ -147,11 +206,33 @@
     <p>Funciona direto no navegador — nenhum dado é enviado para a internet</p>
   </label>
 
+  <div class="paste-box">
+    <label for="textoEntrada">Ou cole aqui os links / conteúdo para converter em 1 clique:</label>
+    <textarea id="textoEntrada" placeholder="Cole aqui seus links (ex.: https://.../segmento.ts ou linhas M3U)..."></textarea>
+    <div class="acao-rapida">
+      <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
+      <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+      <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
+    </div>
+
+    <div class="link-gerado-box" id="linkGeradoBox">
+      <strong>Link M3U gerado (sessão atual):</strong>
+      <input type="text" id="linkGeradoInput" readonly onclick="this.select()">
+      <div class="acao-rapida">
+        <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+        <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Gerado</button>
+        <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U para Hospedar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="status" id="status"></div>
 
   <div class="controles" id="controles">
     <input type="text" id="busca" placeholder="Filtrar por nome, categoria ou link...">
     <div class="botoes">
+      <button class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+      <button class="btn-m3u" onclick="baixarM3U()">Baixar M3U</button>
       <button class="btn-csv" onclick="baixarCSV()">Baixar Excel (CSV)</button>
       <button class="btn-txt" onclick="baixarTXT()">Baixar TXT</button>
       <button class="btn-json" onclick="baixarJSON()">Baixar JSON</button>
@@ -176,6 +257,7 @@
 
 <script>
   let dadosExtraidos = [];
+  let ultimoBlobUrl = null;
 
   const fileInput = document.getElementById('fileInput');
   const dropArea = document.getElementById('dropArea');
@@ -184,6 +266,9 @@
   const tabelaContainer = document.getElementById('tabelaContainer');
   const tabelaCorpo = document.getElementById('tabelaCorpo');
   const buscaInput = document.getElementById('busca');
+  const textoEntrada = document.getElementById('textoEntrada');
+  const linkGeradoBox = document.getElementById('linkGeradoBox');
+  const linkGeradoInput = document.getElementById('linkGeradoInput');
 
   // Eventos de arrastar e soltar
   dropArea.addEventListener('dragover', (e) => {
@@ -223,10 +308,99 @@
 
     leitor.onload = function(evento) {
       const texto = evento.target.result;
+      textoEntrada.value = texto;
       extrairDados(texto);
     };
 
     leitor.readAsText(arquivo, 'UTF-8');
+  }
+
+  function converterTextoColado() {
+    const bruto = textoEntrada.value.trim();
+    if (!bruto) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Cole algum link ou conteúdo antes de converter.';
+      return;
+    }
+    extrairDados(bruto);
+  }
+
+  function gerarNovoLink() {
+    if (dadosExtraidos.length === 0) {
+      const bruto = textoEntrada.value.trim();
+      if (bruto) {
+        extrairDados(bruto);
+        return;
+      }
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Extraia ou cole algum conteúdo primeiro para gerar o link.';
+      return;
+    }
+
+    const termo = buscaInput.value.trim().toLowerCase();
+    const listaParaLink = termo
+      ? dadosExtraidos.filter(item =>
+          item.categoria.toLowerCase().includes(termo) ||
+          item.nome.toLowerCase().includes(termo) ||
+          item.link.toLowerCase().includes(termo)
+        )
+      : dadosExtraidos;
+
+    if (listaParaLink.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Nenhum item corresponde ao filtro atual para gerar o link.';
+      return;
+    }
+
+    atualizarLinkGerado(listaParaLink);
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Novo link M3U gerado com ${listaParaLink.length} itens!`;
+  }
+
+  function gerarConteudoM3U(lista = dadosExtraidos) {
+    let m3u = '#EXTM3U\n';
+    lista.forEach((item, idx) => {
+      const grupo = (item.categoria || 'Geral').replace(/"/g, '');
+      const nome = (item.nome || `Canal ${idx + 1}`).replace(/[\r\n]+/g, ' ');
+      m3u += `#EXTINF:-1 group-title="${grupo}",${nome}\n`;
+      m3u += `${item.link}\n`;
+    });
+    return m3u;
+  }
+
+  function atualizarLinkGerado(lista = dadosExtraidos) {
+    if (ultimoBlobUrl) {
+      URL.revokeObjectURL(ultimoBlobUrl);
+      ultimoBlobUrl = null;
+    }
+    const m3uContent = gerarConteudoM3U(lista);
+    const blob = new Blob([m3uContent], { type: 'audio/x-mpegurl;charset=utf-8' });
+    ultimoBlobUrl = URL.createObjectURL(blob);
+    linkGeradoInput.value = ultimoBlobUrl;
+    linkGeradoBox.style.display = 'block';
+  }
+
+  function copiarLinkGerado() {
+    if (!linkGeradoInput.value) return;
+    navigator.clipboard.writeText(linkGeradoInput.value).then(() => {
+      alert('Link M3U copiado!');
+    });
+  }
+
+  function limparTudo() {
+    textoEntrada.value = '';
+    fileInput.value = '';
+    buscaInput.value = '';
+    dadosExtraidos = [];
+    tabelaCorpo.innerHTML = '';
+    controlesEl.style.display = 'none';
+    tabelaContainer.style.display = 'none';
+    linkGeradoBox.style.display = 'none';
+    statusEl.textContent = '';
+    if (ultimoBlobUrl) {
+      URL.revokeObjectURL(ultimoBlobUrl);
+      ultimoBlobUrl = null;
+    }
   }
 
   function extrairDados(conteudo) {
@@ -286,21 +460,37 @@
         });
       });
     }
-    // Lista simples linha por linha
+    // Lista simples linha por linha (suporta vários links colados na mesma linha também)
     else {
-      linhas.forEach((linha, index) => {
-        dadosExtraidos.push({
-          categoria: 'Lista Simples',
-          nome: `Item ${index + 1}`,
-          link: linha,
-          logo: ''
-        });
-      });
+      let contador = 0;
+      for (const linha of linhas) {
+        const matchesUrls = linha.match(/https?:\/\/[^\s"'<>]+/gi);
+        if (matchesUrls && matchesUrls.length > 0) {
+          for (const url of matchesUrls) {
+            contador++;
+            dadosExtraidos.push({
+              categoria: 'Lista Simples',
+              nome: `Item ${contador}`,
+              link: url.trim(),
+              logo: ''
+            });
+          }
+        } else {
+          contador++;
+          dadosExtraidos.push({
+            categoria: 'Lista Simples',
+            nome: `Item ${contador}`,
+            link: linha,
+            logo: ''
+          });
+        }
+      }
     }
 
     if (dadosExtraidos.length === 0) {
       statusEl.style.color = '#f44336';
-      statusEl.textContent = 'Nenhum item encontrado ou o arquivo está vazio.';
+      statusEl.textContent = 'Nenhum item encontrado ou o conteúdo está vazio.';
+      linkGeradoBox.style.display = 'none';
       return;
     }
 
@@ -308,6 +498,7 @@
     statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos.`;
     controlesEl.style.display = 'flex';
     tabelaContainer.style.display = 'block';
+    atualizarLinkGerado(dadosExtraidos);
     renderizarTabela(dadosExtraidos);
   }
 
@@ -350,6 +541,10 @@
     a.download = nomeArquivo;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function baixarM3U() {
+    baixarArquivo(gerarConteudoM3U(dadosExtraidos), 'playlist_convertida.m3u', 'audio/x-mpegurl;charset=utf-8;');
   }
 
   function baixarCSV() {
