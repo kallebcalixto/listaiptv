@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Extrator e Gerador M3U</title>
+  <title>Extrator e Gerador M3U (Modo Turbo)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -51,7 +51,7 @@
       border-radius: 10px;
       border: 1px solid #333;
     }
-    .paste-box label {
+    .paste-box label.titulo-campo {
       display: block;
       margin-bottom: 8px;
       font-weight: bold;
@@ -59,7 +59,7 @@
     }
     textarea {
       width: 100%;
-      min-height: 150px;
+      min-height: 130px;
       padding: 12px;
       border-radius: 8px;
       border: 1px solid #444;
@@ -75,6 +75,19 @@
       gap: 10px;
       flex-wrap: wrap;
       align-items: center;
+    }
+    .turbo-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #262626;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      cursor: pointer;
+      font-size: 13px;
+      color: #ffcc80;
+      user-select: none;
     }
     .link-gerado-box {
       display: none;
@@ -198,21 +211,25 @@
 
 <div class="container">
   <h1>Extrator e Gerador de Playlist M3U</h1>
-  <p class="sub">Cole seus links/texto ou envie um arquivo (M3U, M3U8, PLS ou TXT) para converter em 1 clique e gerar um link.</p>
+  <p class="sub">Cole seus links/texto ou envie um arquivo (M3U, M3U8, PLS ou TXT) com processamento rápido no navegador.</p>
 
   <label class="upload-box" id="dropArea">
     <input type="file" id="fileInput">
     <h2>Clique aqui ou arraste o arquivo da playlist</h2>
-    <p>Funciona direto no navegador — nenhum dado é enviado para a internet</p>
+    <p>Modo Turbo evita travamentos em listas grandes — nenhum dado é enviado para a internet</p>
   </label>
 
   <div class="paste-box">
-    <label for="textoEntrada">Ou cole aqui os links / conteúdo para converter em 1 clique:</label>
+    <label class="titulo-campo" for="textoEntrada">Ou cole aqui os links / conteúdo para converter em 1 clique:</label>
     <textarea id="textoEntrada" placeholder="Cole aqui seus links (ex.: https://.../segmento.ts ou linhas M3U)..."></textarea>
     <div class="acao-rapida">
       <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
       <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
       <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
+      <label class="turbo-toggle">
+        <input type="checkbox" id="modoTurbo" checked>
+        Modo Turbo (mais leve e rápido)
+      </label>
     </div>
 
     <div class="link-gerado-box" id="linkGeradoBox">
@@ -258,6 +275,7 @@
 <script>
   let dadosExtraidos = [];
   let ultimoBlobUrl = null;
+  let timerBusca = null;
 
   const fileInput = document.getElementById('fileInput');
   const dropArea = document.getElementById('dropArea');
@@ -269,6 +287,7 @@
   const textoEntrada = document.getElementById('textoEntrada');
   const linkGeradoBox = document.getElementById('linkGeradoBox');
   const linkGeradoInput = document.getElementById('linkGeradoInput');
+  const modoTurboEl = document.getElementById('modoTurbo');
 
   // Eventos de arrastar e soltar
   dropArea.addEventListener('dragover', (e) => {
@@ -293,23 +312,38 @@
   });
 
   buscaInput.addEventListener('input', () => {
-    const termo = buscaInput.value.toLowerCase();
-    const filtrados = dadosExtraidos.filter(item =>
-      item.categoria.toLowerCase().includes(termo) ||
-      item.nome.toLowerCase().includes(termo) ||
-      item.link.toLowerCase().includes(termo)
-    );
-    renderizarTabela(filtrados);
+    clearTimeout(timerBusca);
+    timerBusca = setTimeout(() => {
+      const termo = buscaInput.value.trim().toLowerCase();
+      if (!termo) {
+        renderizarTabela(dadosExtraidos);
+        return;
+      }
+      const filtrados = dadosExtraidos.filter(item =>
+        item._catLower.includes(termo) ||
+        item._nomeLower.includes(termo) ||
+        item._linkLower.includes(termo)
+      );
+      renderizarTabela(filtrados);
+    }, 120);
   });
 
   function processarArquivo(arquivo) {
+    const turbo = modoTurboEl.checked;
+    statusEl.style.color = '#ffcc80';
     statusEl.textContent = `Lendo "${arquivo.name}"...`;
-    const leitor = new FileReader();
 
+    const leitor = new FileReader();
     leitor.onload = function(evento) {
       const texto = evento.target.result;
-      textoEntrada.value = texto;
-      extrairDados(texto);
+      // No Modo Turbo, evita jogar arquivos gigantes dentro do textarea para não travar a tela
+      if (!turbo || texto.length <= 500000) {
+        textoEntrada.value = texto;
+      } else {
+        textoEntrada.value = '';
+        textoEntrada.placeholder = `Arquivo grande (${(texto.length / 1024 / 1024).toFixed(1)} MB) processado direto no Modo Turbo sem travar o campo de texto.`;
+      }
+      setTimeout(() => extrairDados(texto), 10);
     };
 
     leitor.readAsText(arquivo, 'UTF-8');
@@ -322,7 +356,9 @@
       statusEl.textContent = 'Cole algum link ou conteúdo antes de converter.';
       return;
     }
-    extrairDados(bruto);
+    statusEl.style.color = '#ffcc80';
+    statusEl.textContent = 'Convertendo...';
+    setTimeout(() => extrairDados(bruto), 10);
   }
 
   function gerarNovoLink() {
@@ -340,9 +376,9 @@
     const termo = buscaInput.value.trim().toLowerCase();
     const listaParaLink = termo
       ? dadosExtraidos.filter(item =>
-          item.categoria.toLowerCase().includes(termo) ||
-          item.nome.toLowerCase().includes(termo) ||
-          item.link.toLowerCase().includes(termo)
+          item._catLower.includes(termo) ||
+          item._nomeLower.includes(termo) ||
+          item._linkLower.includes(termo)
         )
       : dadosExtraidos;
 
@@ -357,15 +393,33 @@
     statusEl.textContent = `Novo link M3U gerado com ${listaParaLink.length} itens!`;
   }
 
-  function gerarConteudoM3U(lista = dadosExtraidos) {
-    let m3u = '#EXTM3U\n';
-    lista.forEach((item, idx) => {
-      const grupo = (item.categoria || 'Geral').replace(/"/g, '');
-      const nome = (item.nome || `Canal ${idx + 1}`).replace(/[\r\n]+/g, ' ');
-      m3u += `#EXTINF:-1 group-title="${grupo}",${nome}\n`;
-      m3u += `${item.link}\n`;
+  function adicionarItem(lista, categoria, nome, link, logo = '') {
+    const catLimpa = categoria || 'Geral';
+    const nomeLimpo = nome || `Item ${lista.length + 1}`;
+    const linkLimpo = link.trim();
+    if (!linkLimpo) return;
+
+    lista.push({
+      categoria: catLimpa,
+      nome: nomeLimpo,
+      link: linkLimpo,
+      logo,
+      _catLower: catLimpa.toLowerCase(),
+      _nomeLower: nomeLimpo.toLowerCase(),
+      _linkLower: linkLimpo.toLowerCase()
     });
-    return m3u;
+  }
+
+  function gerarConteudoM3U(lista = dadosExtraidos) {
+    const partes = ['#EXTM3U'];
+    for (let i = 0; i < lista.length; i++) {
+      const item = lista[i];
+      const grupo = (item.categoria || 'Geral').replace(/"/g, '');
+      const nome = (item.nome || `Canal ${i + 1}`).replace(/[\r\n]+/g, ' ');
+      partes.push(`#EXTINF:-1 group-title="${grupo}",${nome}`);
+      partes.push(item.link);
+    }
+    return partes.join('\n') + '\n';
   }
 
   function atualizarLinkGerado(lista = dadosExtraidos) {
@@ -389,6 +443,7 @@
 
   function limparTudo() {
     textoEntrada.value = '';
+    textoEntrada.placeholder = 'Cole aqui seus links (ex.: https://.../segmento.ts ou linhas M3U)...';
     fileInput.value = '';
     buscaInput.value = '';
     dadosExtraidos = [];
@@ -403,17 +458,43 @@
     }
   }
 
+  function extrairURLsRapido(linha, turbo) {
+    if (turbo && !linha.includes('http://') && !linha.includes('https://')) {
+      return [linha];
+    }
+    const partesEspaco = linha.split(/\s+/);
+    const urls = [];
+    for (let i = 0; i < partesEspaco.length; i++) {
+      const p = partesEspaco[i].replace(/^["'<]+|["'>]+$/g, '');
+      if (p.startsWith('http://') || p.startsWith('https://')) {
+        urls.push(p);
+      }
+    }
+    return urls.length > 0 ? urls : [linha];
+  }
+
   function extrairDados(conteudo) {
-    const linhas = conteudo.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
-    dadosExtraidos = [];
+    const t0 = performance.now();
+    const turbo = modoTurboEl.checked;
+    const linhasBrutas = conteudo.split(/\r?\n/);
+    const linhas = [];
+
+    for (let i = 0; i < linhasBrutas.length; i++) {
+      const l = linhasBrutas[i].trim();
+      if (l.length > 0) linhas.push(l);
+    }
+
+    const novaLista = [];
 
     // Formato M3U / M3U8
-    if (linhas.some(l => l.startsWith('#EXTM3U') || l.startsWith('#EXTINF'))) {
+    const ehM3U = linhas.some(l => l.startsWith('#EXTM3U') || l.startsWith('#EXTINF'));
+    if (ehM3U) {
       let nome = 'Sem nome';
       let categoria = 'Geral';
       let logo = '';
 
-      for (const linha of linhas) {
+      for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
         if (linha.startsWith('#EXTINF:')) {
           const ultimaVirgula = linha.lastIndexOf(',');
           if (ultimaVirgula !== -1) {
@@ -425,12 +506,7 @@
           const matchLogo = linha.match(/tvg-logo="([^"]*)"/i);
           logo = matchLogo ? matchLogo[1].trim() : '';
         } else if (!linha.startsWith('#')) {
-          dadosExtraidos.push({
-            categoria,
-            nome,
-            link: linha,
-            logo
-          });
+          adicionarItem(novaLista, categoria, nome, linha, logo);
           nome = 'Sem nome';
           categoria = 'Geral';
           logo = '';
@@ -440,7 +516,8 @@
     // Formato PLS
     else if (linhas.some(l => l.toLowerCase().startsWith('[playlist]'))) {
       const mapa = {};
-      for (const linha of linhas) {
+      for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
         const mFile = linha.match(/^File(\d+)=(.+)$/i);
         const mTitle = linha.match(/^Title(\d+)=(.+)$/i);
         if (mFile) {
@@ -451,41 +528,23 @@
           mapa[mTitle[1]].nome = mTitle[2].trim();
         }
       }
-      Object.keys(mapa).forEach(k => {
-        dadosExtraidos.push({
-          categoria: 'Playlist PLS',
-          nome: mapa[k].nome || `Item ${k}`,
-          link: mapa[k].link || '',
-          logo: ''
-        });
-      });
+      const chaves = Object.keys(mapa);
+      for (let i = 0; i < chaves.length; i++) {
+        const k = chaves[i];
+        adicionarItem(novaLista, 'Playlist PLS', mapa[k].nome || `Item ${k}`, mapa[k].link || '', '');
+      }
     }
-    // Lista simples linha por linha (suporta vários links colados na mesma linha também)
+    // Lista simples linha por linha
     else {
-      let contador = 0;
-      for (const linha of linhas) {
-        const matchesUrls = linha.match(/https?:\/\/[^\s"'<>]+/gi);
-        if (matchesUrls && matchesUrls.length > 0) {
-          for (const url of matchesUrls) {
-            contador++;
-            dadosExtraidos.push({
-              categoria: 'Lista Simples',
-              nome: `Item ${contador}`,
-              link: url.trim(),
-              logo: ''
-            });
-          }
-        } else {
-          contador++;
-          dadosExtraidos.push({
-            categoria: 'Lista Simples',
-            nome: `Item ${contador}`,
-            link: linha,
-            logo: ''
-          });
+      for (let i = 0; i < linhas.length; i++) {
+        const urls = extrairURLsRapido(linhas[i], turbo);
+        for (let j = 0; j < urls.length; j++) {
+          adicionarItem(novaLista, 'Lista Simples', `Item ${novaLista.length + 1}`, urls[j], '');
         }
       }
     }
+
+    dadosExtraidos = novaLista;
 
     if (dadosExtraidos.length === 0) {
       statusEl.style.color = '#f44336';
@@ -494,8 +553,9 @@
       return;
     }
 
+    const tempoMs = Math.round(performance.now() - t0);
     statusEl.style.color = '#4caf50';
-    statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos.`;
+    statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos em ${tempoMs} ms.`;
     controlesEl.style.display = 'flex';
     tabelaContainer.style.display = 'block';
     atualizarLinkGerado(dadosExtraidos);
@@ -503,28 +563,38 @@
   }
 
   function renderizarTabela(lista) {
-    // Limita a exibição inicial a 1000 itens para não travar o navegador se a lista for gigante
-    const limite = lista.slice(0, 1000);
-    tabelaCorpo.innerHTML = limite.map((item, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td>${escaparHTML(item.categoria)}</td>
-        <td>${escaparHTML(item.nome)}</td>
-        <td class="link-col" title="${escaparHTML(item.link)}">
-          <a href="${escaparHTML(item.link)}" target="_blank">${escaparHTML(item.link)}</a>
-        </td>
-      </tr>
-    `).join('');
+    const limite = modoTurboEl.checked ? 300 : 1000;
+    const fatia = lista.slice(0, limite);
+    const fragmentos = [];
 
-    if (lista.length > 1000) {
-      tabelaCorpo.innerHTML += `
+    for (let idx = 0; idx < fatia.length; idx++) {
+      const item = fatia[idx];
+      const escCat = escaparHTML(item.categoria);
+      const escNome = escaparHTML(item.nome);
+      const escLink = escaparHTML(item.link);
+      fragmentos.push(`
         <tr>
-          <td colspan="4" style="text-align:center; color:#ff7b00;">
-            Mostrando os primeiros 1.000 de ${lista.length} itens. Use os botões acima para baixar a lista completa!
+          <td>${idx + 1}</td>
+          <td>${escCat}</td>
+          <td>${escNome}</td>
+          <td class="link-col" title="${escLink}">
+            <a href="${escLink}" target="_blank">${escLink}</a>
           </td>
         </tr>
-      `;
+      `);
     }
+
+    if (lista.length > limite) {
+      fragmentos.push(`
+        <tr>
+          <td colspan="4" style="text-align:center; color:#ff7b00;">
+            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O link M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens!
+          </td>
+        </tr>
+      `);
+    }
+
+    tabelaCorpo.innerHTML = fragmentos.join('');
   }
 
   function escaparHTML(str) {
@@ -563,7 +633,7 @@
   }
 
   function baixarJSON() {
-    const json = JSON.stringify(dadosExtraidos, null, 2);
+    const json = JSON.stringify(dadosExtraidos.map(({ categoria, nome, link, logo }) => ({ categoria, nome, link, logo })), null, 2);
     baixarArquivo(json, 'playlist_extraida.json', 'application/json;charset=utf-8;');
   }
 
