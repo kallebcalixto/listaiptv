@@ -94,8 +94,13 @@
       margin-top: 14px;
       background: #172219;
       border: 1px solid #2e7d32;
-      padding: 12px;
+      padding: 14px;
       border-radius: 8px;
+    }
+    .link-gerado-box small {
+      display: block;
+      color: #a5d6a7;
+      margin-top: 6px;
     }
     .link-gerado-box input {
       width: 100%;
@@ -107,6 +112,19 @@
       font-family: Consolas, monospace;
       font-size: 12px;
       margin-top: 6px;
+    }
+    .preview-m3u {
+      width: 100%;
+      min-height: 130px;
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #2c3e2e;
+      background: #0d120e;
+      color: #c8e6c9;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
     }
     .controles {
       display: none;
@@ -211,7 +229,7 @@
 
 <div class="container">
   <h1>Extrator e Gerador de Playlist M3U</h1>
-  <p class="sub">Cole seus links/texto ou envie um arquivo (M3U, M3U8, PLS ou TXT) com processamento rápido no navegador.</p>
+  <p class="sub">Cole seus links/texto ou envie um arquivo para gerar o conteúdo e o arquivo <strong>.M3U</strong> pronto para hospedar.</p>
 
   <label class="upload-box" id="dropArea">
     <input type="file" id="fileInput">
@@ -225,6 +243,7 @@
     <div class="acao-rapida">
       <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
       <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+      <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
       <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
       <label class="turbo-toggle">
         <input type="checkbox" id="modoTurbo" checked>
@@ -233,13 +252,16 @@
     </div>
 
     <div class="link-gerado-box" id="linkGeradoBox">
-      <strong>Link M3U gerado (sessão atual):</strong>
+      <strong>Link temporário do navegador (sessão atual):</strong>
       <input type="text" id="linkGeradoInput" readonly onclick="this.select()">
+      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou copie o código M3U abaixo e suba no seu host/GitHub.</small>
       <div class="acao-rapida">
         <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
-        <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Gerado</button>
-        <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U para Hospedar</button>
+        <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Temporário</button>
+        <button type="button" class="btn-copiar" onclick="copiarM3U()">Copiar Código .M3U</button>
+        <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
       </div>
+      <textarea class="preview-m3u" id="previewM3U" readonly placeholder="Prévia do conteúdo #EXTM3U gerado..."></textarea>
     </div>
   </div>
 
@@ -249,7 +271,7 @@
     <input type="text" id="busca" placeholder="Filtrar por nome, categoria ou link...">
     <div class="botoes">
       <button class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
-      <button class="btn-m3u" onclick="baixarM3U()">Baixar M3U</button>
+      <button class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
       <button class="btn-csv" onclick="baixarCSV()">Baixar Excel (CSV)</button>
       <button class="btn-txt" onclick="baixarTXT()">Baixar TXT</button>
       <button class="btn-json" onclick="baixarJSON()">Baixar JSON</button>
@@ -274,6 +296,7 @@
 
 <script>
   let dadosExtraidos = [];
+  let ultimaListaGerada = [];
   let ultimoBlobUrl = null;
   let timerBusca = null;
 
@@ -287,6 +310,7 @@
   const textoEntrada = document.getElementById('textoEntrada');
   const linkGeradoBox = document.getElementById('linkGeradoBox');
   const linkGeradoInput = document.getElementById('linkGeradoInput');
+  const previewM3U = document.getElementById('previewM3U');
   const modoTurboEl = document.getElementById('modoTurbo');
 
   // Eventos de arrastar e soltar
@@ -336,7 +360,6 @@
     const leitor = new FileReader();
     leitor.onload = function(evento) {
       const texto = evento.target.result;
-      // No Modo Turbo, evita jogar arquivos gigantes dentro do textarea para não travar a tela
       if (!turbo || texto.length <= 500000) {
         textoEntrada.value = texto;
       } else {
@@ -390,7 +413,7 @@
 
     atualizarLinkGerado(listaParaLink);
     statusEl.style.color = '#4caf50';
-    statusEl.textContent = `Novo link M3U gerado com ${listaParaLink.length} itens!`;
+    statusEl.textContent = `Novo conteúdo .M3U gerado com ${listaParaLink.length} itens!`;
   }
 
   function adicionarItem(lista, categoria, nome, link, logo = '') {
@@ -423,6 +446,7 @@
   }
 
   function atualizarLinkGerado(lista = dadosExtraidos) {
+    ultimaListaGerada = lista;
     if (ultimoBlobUrl) {
       URL.revokeObjectURL(ultimoBlobUrl);
       ultimoBlobUrl = null;
@@ -431,13 +455,22 @@
     const blob = new Blob([m3uContent], { type: 'audio/x-mpegurl;charset=utf-8' });
     ultimoBlobUrl = URL.createObjectURL(blob);
     linkGeradoInput.value = ultimoBlobUrl;
+    previewM3U.value = m3uContent.slice(0, 8000) + (m3uContent.length > 8000 ? '\n... (prévia limitada; o arquivo .M3U baixado contém tudo)' : '');
     linkGeradoBox.style.display = 'block';
   }
 
   function copiarLinkGerado() {
     if (!linkGeradoInput.value) return;
     navigator.clipboard.writeText(linkGeradoInput.value).then(() => {
-      alert('Link M3U copiado!');
+      alert('Link temporário copiado!');
+    });
+  }
+
+  function copiarM3U() {
+    const lista = ultimaListaGerada.length > 0 ? ultimaListaGerada : dadosExtraidos;
+    if (lista.length === 0) return;
+    navigator.clipboard.writeText(gerarConteudoM3U(lista)).then(() => {
+      alert('Conteúdo .M3U copiado!');
     });
   }
 
@@ -447,6 +480,8 @@
     fileInput.value = '';
     buscaInput.value = '';
     dadosExtraidos = [];
+    ultimaListaGerada = [];
+    previewM3U.value = '';
     tabelaCorpo.innerHTML = '';
     controlesEl.style.display = 'none';
     tabelaContainer.style.display = 'none';
@@ -588,7 +623,7 @@
       fragmentos.push(`
         <tr>
           <td colspan="4" style="text-align:center; color:#ff7b00;">
-            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O link M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens!
+            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O arquivo .M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens!
           </td>
         </tr>
       `);
@@ -614,7 +649,13 @@
   }
 
   function baixarM3U() {
-    baixarArquivo(gerarConteudoM3U(dadosExtraidos), 'playlist_convertida.m3u', 'audio/x-mpegurl;charset=utf-8;');
+    const lista = ultimaListaGerada.length > 0 ? ultimaListaGerada : dadosExtraidos;
+    if (lista.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Converta ou carregue uma lista primeiro para baixar o .M3U.';
+      return;
+    }
+    baixarArquivo(gerarConteudoM3U(lista), 'playlist_convertida.m3u', 'audio/x-mpegurl;charset=utf-8;');
   }
 
   function baixarCSV() {
