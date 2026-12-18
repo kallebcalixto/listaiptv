@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Extrator e Gerador M3U (Modo Turbo + Categorias)</title>
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
@@ -36,6 +36,7 @@
       border-radius: 10px;
       cursor: pointer;
       transition: 0.2s;
+      display: block;
     }
     .upload-box:hover {
       border-color: #ff7b00;
@@ -223,6 +224,8 @@
     .btn-novo-link:hover { background: #388e3c; }
     .btn-m3u { background: #00838f; }
     .btn-m3u:hover { background: #0097a7; }
+    .btn-lote { background: #d84315; }
+    .btn-lote:hover { background: #e64a19; }
     .btn-csv { background: #2e7d32; }
     .btn-csv:hover { background: #388e3c; }
     .btn-txt { background: #1565c0; }
@@ -302,6 +305,7 @@
       <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
       <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
       <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U (Filtrado)</button>
+      <button type="button" class="btn-lote" onclick="baixarM3UPorCategoria()">Baixar 1 .M3U por Categoria</button>
       <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
       <label class="turbo-toggle">
         <input type="checkbox" id="modoTurbo" checked>
@@ -316,6 +320,7 @@
         <div class="botoes">
           <button type="button" class="btn-novo-link btn-pequeno" onclick="marcarTodasCategorias(true)">Marcar Todas</button>
           <button type="button" class="btn-limpar btn-pequeno" onclick="marcarTodasCategorias(false)">Desmarcar Todas</button>
+          <button type="button" class="btn-lote btn-pequeno" onclick="baixarM3UPorCategoria()">Baixar Separados</button>
         </div>
       </div>
       <div class="categorias-grid" id="categoriasGrid"></div>
@@ -324,12 +329,13 @@
     <div class="link-gerado-box" id="linkGeradoBox">
       <strong>Link temporário do navegador (sessão atual):</strong>
       <input type="text" id="linkGeradoInput" readonly onclick="this.select()">
-      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou copie o código M3U abaixo e suba no seu GitHub.</small>
+      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou <strong>Baixar 1 .M3U por Categoria</strong> e suba no seu GitHub.</small>
       <div class="acao-rapida">
         <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Atualizar Link</button>
         <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Temporário</button>
         <button type="button" class="btn-copiar" onclick="copiarM3U()">Copiar Código .M3U</button>
         <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
+        <button type="button" class="btn-lote" onclick="baixarM3UPorCategoria()">Baixar 1 .M3U por Categoria</button>
       </div>
       <textarea class="preview-m3u" id="previewM3U" readonly placeholder="Prévia do conteúdo #EXTM3U gerado..."></textarea>
     </div>
@@ -342,6 +348,7 @@
     <div class="botoes">
       <button class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
       <button class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
+      <button class="btn-lote" onclick="baixarM3UPorCategoria()">1 .M3U / Cat.</button>
       <button class="btn-csv" onclick="baixarCSV()">Baixar Excel (CSV)</button>
       <button class="btn-txt" onclick="baixarTXT()">Baixar TXT</button>
       <button class="btn-json" onclick="baixarJSON()">Baixar JSON</button>
@@ -553,6 +560,14 @@
     });
   }
 
+  function sanitizarNomeArquivo(nome) {
+    return (nome || 'categoria')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .toLowerCase() || 'categoria';
+  }
+
   function gerarConteudoM3U(lista) {
     const partes = ['#EXTM3U'];
     for (let i = 0; i < lista.length; i++) {
@@ -562,7 +577,7 @@
       partes.push(`#EXTINF:-1 group-title="${grupo}",${nome}`);
       partes.push(item.link);
     }
-    return partes.join('\n') + '\n';
+    return partes.join('\r\n') + '\r\n';
   }
 
   function atualizarLinkGerado(lista) {
@@ -574,7 +589,7 @@
     const blob = new Blob([m3uContent], { type: 'audio/x-mpegurl;charset=utf-8' });
     ultimoBlobUrl = URL.createObjectURL(blob);
     linkGeradoInput.value = ultimoBlobUrl;
-    previewM3U.value = m3uContent.slice(0, 8000) + (m3uContent.length > 8000 ? '\n... (prévia limitada; o arquivo .M3U baixado contém tudo)' : '');
+    previewM3U.value = m3uContent.slice(0, 8000) + (m3uContent.length > 8000 ? '\r\n... (prévia limitada; o arquivo .M3U baixado contém tudo)' : '');
     linkGeradoBox.style.display = 'block';
   }
 
@@ -769,7 +784,7 @@
     a.href = url;
     a.download = nomeArquivo;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function baixarM3U() {
@@ -779,7 +794,33 @@
       statusEl.textContent = 'Selecione pelo menos uma categoria com canais para baixar o .M3U.';
       return;
     }
-    baixarArquivo(gerarConteudoM3U(lista), 'lista.m3u', 'audio/x-mpegurl;charset=utf-8;');
+    const nome = (categoriasSelecionadas.size === contagemCategorias.size && !buscaInput.value.trim())
+      ? 'lista.m3u'
+      : 'lista_filtrada.m3u';
+    baixarArquivo(gerarConteudoM3U(lista), nome, 'audio/x-mpegurl;charset=utf-8;');
+  }
+
+  function baixarM3UPorCategoria() {
+    const cats = Array.from(categoriasSelecionadas);
+    if (cats.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Marque pelo menos uma categoria para gerar as listas .M3U.';
+      return;
+    }
+
+    let gerados = 0;
+    cats.forEach((cat, idx) => {
+      const itensCat = dadosExtraidos.filter(item => item.categoria === cat);
+      if (itensCat.length === 0) return;
+      const nomeArq = `lista_${sanitizarNomeArquivo(cat)}.m3u`;
+      setTimeout(() => {
+        baixarArquivo(gerarConteudoM3U(itensCat), nomeArq, 'audio/x-mpegurl;charset=utf-8;');
+      }, idx * 250);
+      gerados++;
+    });
+
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Gerando ${gerados} arquivo(s) .M3U separados por categoria...`;
   }
 
   function baixarCSV() {
