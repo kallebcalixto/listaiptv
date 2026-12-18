@@ -8,7 +8,867 @@
     *, *::before, *::after {
       box-sizing: border-box;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Extrator e Gerador M3U (Modo Turbo + Categorias)</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
+    body {
+      background-color: #121212;
+      color: #f0f0f0;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: #ff7b00;
+      margin-bottom: 5px;
+    }
+    p.sub {
+      color: #aaa;
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+    .upload-box {
+      border: 2px dashed #555;
+      background: #1e1e1e;
+      padding: 24px;
+      text-align: center;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: block;
+    }
+    .upload-box:hover {
+      border-color: #ff7b00;
+      background: #252525;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .paste-box {
+      margin-top: 16px;
+      background: #1e1e1e;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #333;
+    }
+    .paste-box label.titulo-campo {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #ff7b00;
+    }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #f0f0f0;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .acao-rapida {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .turbo-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #262626;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      cursor: pointer;
+      font-size: 13px;
+      color: #ffcc80;
+      user-select: none;
+    }
+    /* Painel de Categorias */
+    .categorias-box {
+      display: none;
+      margin-top: 16px;
+      background: #1e1e1e;
+      border: 1px solid #ff7b00;
+      border-radius: 10px;
+      padding: 15px;
+    }
+    .categorias-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .categorias-topo h3 {
+      margin: 0;
+      color: #ff7b00;
+      font-size: 16px;
+    }
+    .categorias-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #262626;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.15s;
+    }
+    .cat-chip:hover {
+      border-color: #ff7b00;
+    }
+    .cat-chip input {
+      accent-color: #ff7b00;
+      cursor: pointer;
+    }
+    .cat-count {
+      color: #aaa;
+      font-size: 11px;
+    }
+    .link-gerado-box {
+      display: none;
+      margin-top: 14px;
+      background: #172219;
+      border: 1px solid #2e7d32;
+      padding: 14px;
+      border-radius: 8px;
+    }
+    .link-gerado-box small {
+      display: block;
+      color: #a5d6a7;
+      margin-top: 6px;
+    }
+    .link-gerado-box input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid #3b5e3e;
+      background: #0f1510;
+      color: #81c784;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .preview-m3u {
+      width: 100%;
+      min-height: 130px;
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #2c3e2e;
+      background: #0d120e;
+      color: #c8e6c9;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    .controles {
+      display: none;
+      margin-top: 20px;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .controles input[type="text"] {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #fff;
+      width: 280px;
+    }
+    .botoes {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      color: #fff;
+      transition: 0.2s;
+    }
+    .btn-pequeno {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .btn-converter { background: #ff7b00; color: #121212; }
+    .btn-converter:hover { background: #ff9124; }
+    .btn-novo-link { background: #2e7d32; }
+    .btn-novo-link:hover { background: #388e3c; }
+    .btn-m3u { background: #00838f; }
+    .btn-m3u:hover { background: #0097a7; }
+    .btn-lote { background: #d84315; }
+    .btn-lote:hover { background: #e64a19; }
+    .btn-csv { background: #2e7d32; }
+    .btn-csv:hover { background: #388e3c; }
+    .btn-txt { background: #1565c0; }
+    .btn-txt:hover { background: #1976d2; }
+    .btn-json { background: #6a1b9a; }
+    .btn-json:hover { background: #7b1fa2; }
+    .btn-copiar { background: #ef6c00; }
+    .btn-copiar:hover { background: #f57c00; }
+    .btn-limpar { background: #424242; }
+    .btn-limpar:hover { background: #555; }
+
+    .status {
+      margin-top: 15px;
+      font-weight: bold;
+      color: #4caf50;
+    }
+    .tabela-container {
+      margin-top: 15px;
+      max-height: 550px;
+      overflow-y: auto;
+      border-radius: 8px;
+      border: 1px solid #333;
+      display: none;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #1a1a1a;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #2c2c2c;
+      font-size: 14px;
+    }
+    th {
+      background: #252525;
+      color: #ff7b00;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover {
+      background: #262626;
+    }
+    td.link-col {
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #64b5f6;
+    }
+    td.link-col a {
+      color: #64b5f6;
+      text-decoration: none;
+    }
+    td.link-col a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Extrator e Gerador de Playlist M3U</h1>
+  <p class="sub">Cole seus links/texto ou envie um arquivo, <strong>escolha só as categorias que quer</strong> e baixe o <strong>.M3U</strong> leve.</p>
+
+  <label class="upload-box" id="dropArea">
+    <input type="file" id="fileInput">
+    <h2>Clique aqui ou arraste o arquivo da playlist</h2>
+    <p>Modo Turbo evita travamentos em listas grandes — nenhum dado é enviado para a internet</p>
+  </label>
+
+  <div class="paste-box">
+    <label class="titulo-campo" for="textoEntrada">Ou cole aqui os links / conteúdo para converter em 1 clique:</label>
+    <textarea id="textoEntrada" placeholder="Cole aqui seus links (ex.: https://.../segmento.ts ou linhas M3U)..."></textarea>
+    <div class="acao-rapida">
+      <button type="button" class="btn-converter" onclick="converterTextoColado()">Converter e Gerar Link</button>
+      <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+      <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U (Filtrado)</button>
+      <button type="button" class="btn-lote" onclick="baixarM3UPorCategoria()">Baixar 1 .M3U por Categoria</button>
+      <button type="button" class="btn-limpar" onclick="limparTudo()">Limpar</button>
+      <label class="turbo-toggle">
+        <input type="checkbox" id="modoTurbo" checked>
+        Modo Turbo (mais leve e rápido)
+      </label>
+    </div>
+
+    <!-- Filtro por Categorias -->
+    <div class="categorias-box" id="categoriasBox">
+      <div class="categorias-topo">
+        <h3 id="tituloCategorias">Filtrar por Categorias</h3>
+        <div class="botoes">
+          <button type="button" class="btn-novo-link btn-pequeno" onclick="marcarTodasCategorias(true)">Marcar Todas</button>
+          <button type="button" class="btn-limpar btn-pequeno" onclick="marcarTodasCategorias(false)">Desmarcar Todas</button>
+          <button type="button" class="btn-lote btn-pequeno" onclick="baixarM3UPorCategoria()">Baixar Separados</button>
+        </div>
+      </div>
+      <div class="categorias-grid" id="categoriasGrid"></div>
+    </div>
+
+    <div class="link-gerado-box" id="linkGeradoBox">
+      <strong>Link temporário do navegador (sessão atual):</strong>
+      <input type="text" id="linkGeradoInput" readonly onclick="this.select()">
+      <small>Para ter uma URL final terminando em <strong>.m3u</strong> na internet, clique em <strong>Baixar .M3U</strong> ou <strong>Baixar 1 .M3U por Categoria</strong> e suba no seu GitHub.</small>
+      <div class="acao-rapida">
+        <button type="button" class="btn-novo-link" onclick="gerarNovoLink()">Atualizar Link</button>
+        <button type="button" class="btn-copiar" onclick="copiarLinkGerado()">Copiar Link Temporário</button>
+        <button type="button" class="btn-copiar" onclick="copiarM3U()">Copiar Código .M3U</button>
+        <button type="button" class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
+        <button type="button" class="btn-lote" onclick="baixarM3UPorCategoria()">Baixar 1 .M3U por Categoria</button>
+      </div>
+      <textarea class="preview-m3u" id="previewM3U" readonly placeholder="Prévia do conteúdo #EXTM3U gerado..."></textarea>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="controles" id="controles">
+    <input type="text" id="busca" placeholder="Filtrar por nome, categoria ou link...">
+    <div class="botoes">
+      <button class="btn-novo-link" onclick="gerarNovoLink()">Gerar Novo Link</button>
+      <button class="btn-m3u" onclick="baixarM3U()">Baixar .M3U</button>
+      <button class="btn-lote" onclick="baixarM3UPorCategoria()">1 .M3U / Cat.</button>
+      <button class="btn-csv" onclick="baixarCSV()">Baixar Excel (CSV)</button>
+      <button class="btn-txt" onclick="baixarTXT()">Baixar TXT</button>
+      <button class="btn-json" onclick="baixarJSON()">Baixar JSON</button>
+      <button class="btn-copiar" onclick="copiarLinks()">Copiar Só os Links</button>
+    </div>
+  </div>
+
+  <div class="tabela-container" id="tabelaContainer">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Categoria</th>
+          <th>Nome</th>
+          <th>Link / Conteúdo</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaCorpo"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let dadosExtraidos = [];
+  let categoriasSelecionadas = new Set();
+  let contagemCategorias = new Map();
+  let ultimoBlobUrl = null;
+  let timerBusca = null;
+
+  const fileInput = document.getElementById('fileInput');
+  const dropArea = document.getElementById('dropArea');
+  const statusEl = document.getElementById('status');
+  const controlesEl = document.getElementById('controles');
+  const tabelaContainer = document.getElementById('tabelaContainer');
+  const tabelaCorpo = document.getElementById('tabelaCorpo');
+  const buscaInput = document.getElementById('busca');
+  const textoEntrada = document.getElementById('textoEntrada');
+  const linkGeradoBox = document.getElementById('linkGeradoBox');
+  const linkGeradoInput = document.getElementById('linkGeradoInput');
+  const previewM3U = document.getElementById('previewM3U');
+  const modoTurboEl = document.getElementById('modoTurbo');
+  const categoriasBox = document.getElementById('categoriasBox');
+  const categoriasGrid = document.getElementById('categoriasGrid');
+  const tituloCategorias = document.getElementById('tituloCategorias');
+
+  // Eventos de arrastar e soltar
+  dropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = '#ff7b00';
+  });
+  dropArea.addEventListener('dragleave', () => {
+    dropArea.style.borderColor = '#555';
+  });
+  dropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = '#555';
+    if (e.dataTransfer.files.length > 0) {
+      processarArquivo(e.dataTransfer.files[0]);
+    }
+  });
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      processarArquivo(e.target.files[0]);
+    }
+  });
+
+  buscaInput.addEventListener('input', () => {
+    clearTimeout(timerBusca);
+    timerBusca = setTimeout(() => {
+      atualizarVisualizacaoFiltrada();
+    }, 120);
+  });
+
+  function obterListaFiltrada() {
+    const termo = buscaInput.value.trim().toLowerCase();
+    return dadosExtraidos.filter(item => {
+      if (!categoriasSelecionadas.has(item.categoria)) return false;
+      if (!termo) return true;
+      return (
+        item._catLower.includes(termo) ||
+        item._nomeLower.includes(termo) ||
+        item._linkLower.includes(termo)
+      );
+    });
+  }
+
+  function atualizarVisualizacaoFiltrada() {
+    const filtrados = obterListaFiltrada();
+    tituloCategorias.textContent = `Filtrar por Categorias (${categoriasSelecionadas.size}/${contagemCategorias.size} marcadas — ${filtrados.length} canais)`;
+    renderizarTabela(filtrados);
+  }
+
+  function renderizarCategorias() {
+    contagemCategorias = new Map();
+    for (let i = 0; i < dadosExtraidos.length; i++) {
+      const cat = dadosExtraidos[i].categoria;
+      contagemCategorias.set(cat, (contagemCategorias.get(cat) || 0) + 1);
+    }
+
+    categoriasSelecionadas = new Set(contagemCategorias.keys());
+    const ordenadas = Array.from(contagemCategorias.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+    categoriasGrid.innerHTML = ordenadas.map(([cat, qtd]) => {
+      const escCat = escaparHTML(cat);
+      return `
+        <label class="cat-chip">
+          <input type="checkbox" checked data-cat="${escCat}" onchange="alternarCategoria(this)">
+          <span>${escCat}</span>
+          <span class="cat-count">(${qtd})</span>
+        </label>
+      `;
+    }).join('');
+
+    categoriasBox.style.display = 'block';
+    tituloCategorias.textContent = `Filtrar por Categorias (${categoriasSelecionadas.size}/${contagemCategorias.size} marcadas — ${dadosExtraidos.length} canais)`;
+  }
+
+  function alternarCategoria(checkbox) {
+    const cat = checkbox.getAttribute('data-cat');
+    if (checkbox.checked) {
+      categoriasSelecionadas.add(cat);
+    } else {
+      categoriasSelecionadas.delete(cat);
+    }
+    atualizarVisualizacaoFiltrada();
+  }
+
+  function marcarTodasCategorias(marcar) {
+    const checks = categoriasGrid.querySelectorAll('input[type="checkbox"]');
+    categoriasSelecionadas = new Set();
+    checks.forEach(chk => {
+      chk.checked = marcar;
+      if (marcar) categoriasSelecionadas.add(chk.getAttribute('data-cat'));
+    });
+    atualizarVisualizacaoFiltrada();
+  }
+
+  function processarArquivo(arquivo) {
+    const turbo = modoTurboEl.checked;
+    statusEl.style.color = '#ffcc80';
+    statusEl.textContent = `Lendo "${arquivo.name}"...`;
+
+    const leitor = new FileReader();
+    leitor.onload = function(evento) {
+      const texto = evento.target.result;
+      if (!turbo || texto.length <= 500000) {
+        textoEntrada.value = texto;
+      } else {
+        textoEntrada.value = '';
+        textoEntrada.placeholder = `Arquivo grande (${(texto.length / 1024 / 1024).toFixed(1)} MB) processado direto no Modo Turbo sem travar o campo de texto.`;
+      }
+      setTimeout(() => extrairDados(texto), 10);
+    };
+
+    leitor.readAsText(arquivo, 'UTF-8');
+  }
+
+  function converterTextoColado() {
+    const bruto = textoEntrada.value.trim();
+    if (!bruto) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Cole algum link ou conteúdo antes de converter.';
+      return;
+    }
+    statusEl.style.color = '#ffcc80';
+    statusEl.textContent = 'Convertendo...';
+    setTimeout(() => extrairDados(bruto), 10);
+  }
+
+  function gerarNovoLink() {
+    if (dadosExtraidos.length === 0) {
+      const bruto = textoEntrada.value.trim();
+      if (bruto) {
+        extrairDados(bruto);
+        return;
+      }
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Extraia ou cole algum conteúdo primeiro para gerar o link.';
+      return;
+    }
+
+    const listaParaLink = obterListaFiltrada();
+    if (listaParaLink.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Nenhuma categoria/item selecionado para gerar o link.';
+      return;
+    }
+
+    atualizarLinkGerado(listaParaLink);
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Novo conteúdo .M3U gerado com ${listaParaLink.length} canais filtrados!`;
+  }
+
+  function adicionarItem(lista, categoria, nome, link, logo = '') {
+    const catLimpa = categoria || 'Geral';
+    const nomeLimpo = nome || `Item ${lista.length + 1}`;
+    const linkLimpo = link.trim();
+    if (!linkLimpo) return;
+
+    lista.push({
+      categoria: catLimpa,
+      nome: nomeLimpo,
+      link: linkLimpo,
+      logo,
+      _catLower: catLimpa.toLowerCase(),
+      _nomeLower: nomeLimpo.toLowerCase(),
+      _linkLower: linkLimpo.toLowerCase()
+    });
+  }
+
+  function sanitizarNomeArquivo(nome) {
+    return (nome || 'categoria')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .toLowerCase() || 'categoria';
+  }
+
+  function gerarConteudoM3U(lista) {
+    const partes = ['#EXTM3U'];
+    for (let i = 0; i < lista.length; i++) {
+      const item = lista[i];
+      const grupo = (item.categoria || 'Geral').replace(/"/g, '');
+      const logo = (item.logo || '').replace(/"/g, '').replace(/[\r\n]+/g, '').trim();
+      const nome = (item.nome || `Canal ${i + 1}`).replace(/[\r\n]+/g, ' ');
+      const logoAttr = logo ? ` tvg-logo="${logo}"` : '';
+      partes.push(`#EXTINF:-1${logoAttr} group-title="${grupo}",${nome}`);
+      partes.push(item.link);
+    }
+    return partes.join('\r\n') + '\r\n';
+  }
+
+  function atualizarLinkGerado(lista) {
+    if (ultimoBlobUrl) {
+      URL.revokeObjectURL(ultimoBlobUrl);
+      ultimoBlobUrl = null;
+    }
+    const m3uContent = gerarConteudoM3U(lista);
+    const blob = new Blob([m3uContent], { type: 'audio/x-mpegurl;charset=utf-8' });
+    ultimoBlobUrl = URL.createObjectURL(blob);
+    linkGeradoInput.value = ultimoBlobUrl;
+    previewM3U.value = m3uContent.slice(0, 8000) + (m3uContent.length > 8000 ? '\r\n... (prévia limitada; o arquivo .M3U baixado contém tudo)' : '');
+    linkGeradoBox.style.display = 'block';
+  }
+
+  function copiarLinkGerado() {
+    if (!linkGeradoInput.value) return;
+    navigator.clipboard.writeText(linkGeradoInput.value).then(() => {
+      alert('Link temporário copiado!');
+    });
+  }
+
+  function copiarM3U() {
+    const lista = obterListaFiltrada();
+    if (lista.length === 0) {
+      alert('Nenhuma categoria/item selecionado.');
+      return;
+    }
+    navigator.clipboard.writeText(gerarConteudoM3U(lista)).then(() => {
+      alert(`Conteúdo .M3U copiado (${lista.length} canais)!`);
+    });
+  }
+
+  function limparTudo() {
+    textoEntrada.value = '';
+    textoEntrada.placeholder = 'Cole aqui seus links (ex.: https://.../segmento.ts ou linhas M3U)...';
+    fileInput.value = '';
+    buscaInput.value = '';
+    dadosExtraidos = [];
+    categoriasSelecionadas = new Set();
+    contagemCategorias = new Map();
+    categoriasGrid.innerHTML = '';
+    categoriasBox.style.display = 'none';
+    previewM3U.value = '';
+    tabelaCorpo.innerHTML = '';
+    controlesEl.style.display = 'none';
+    tabelaContainer.style.display = 'none';
+    linkGeradoBox.style.display = 'none';
+    statusEl.textContent = '';
+    if (ultimoBlobUrl) {
+      URL.revokeObjectURL(ultimoBlobUrl);
+      ultimoBlobUrl = null;
+    }
+  }
+
+  function extrairURLsRapido(linha, turbo) {
+    if (turbo && !linha.includes('http://') && !linha.includes('https://')) {
+      return [linha];
+    }
+    const partesEspaco = linha.split(/\s+/);
+    const urls = [];
+    for (let i = 0; i < partesEspaco.length; i++) {
+      const p = partesEspaco[i].replace(/^["'<]+|["'>]+$/g, '');
+      if (p.startsWith('http://') || p.startsWith('https://')) {
+        urls.push(p);
+      }
+    }
+    return urls.length > 0 ? urls : [linha];
+  }
+
+  function extrairDados(conteudo) {
+    const t0 = performance.now();
+    const turbo = modoTurboEl.checked;
+    const linhasBrutas = conteudo.split(/\r?\n/);
+    const linhas = [];
+
+    for (let i = 0; i < linhasBrutas.length; i++) {
+      const l = linhasBrutas[i].trim();
+      if (l.length > 0) linhas.push(l);
+    }
+
+    const novaLista = [];
+
+    const ehM3U = linhas.some(l => l.startsWith('#EXTM3U') || l.startsWith('#EXTINF'));
+    if (ehM3U) {
+      let nome = 'Sem nome';
+      let categoria = 'Geral';
+      let logo = '';
+
+      for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
+        if (linha.startsWith('#EXTINF:')) {
+          const ultimaVirgula = linha.lastIndexOf(',');
+          if (ultimaVirgula !== -1) {
+            nome = linha.substring(ultimaVirgula + 1).trim();
+          }
+          const matchGrupo = linha.match(/group-title="([^"]*)"/i);
+          categoria = matchGrupo ? matchGrupo[1].trim() : 'Geral';
+
+          const matchLogo = linha.match(/tvg-logo="([^"]*)"/i);
+          logo = matchLogo ? matchLogo[1].trim() : '';
+        } else if (!linha.startsWith('#')) {
+          adicionarItem(novaLista, categoria, nome, linha, logo);
+          nome = 'Sem nome';
+          categoria = 'Geral';
+          logo = '';
+        }
+      }
+    }
+    else if (linhas.some(l => l.toLowerCase().startsWith('[playlist]'))) {
+      const mapa = {};
+      for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
+        const mFile = linha.match(/^File(\d+)=(.+)$/i);
+        const mTitle = linha.match(/^Title(\d+)=(.+)$/i);
+        if (mFile) {
+          mapa[mFile[1]] = mapa[mFile[1]] || {};
+          mapa[mFile[1]].link = mFile[2].trim();
+        } else if (mTitle) {
+          mapa[mTitle[1]] = mapa[mTitle[1]] || {};
+          mapa[mTitle[1]].nome = mTitle[2].trim();
+        }
+      }
+      const chaves = Object.keys(mapa);
+      for (let i = 0; i < chaves.length; i++) {
+        const k = chaves[i];
+        adicionarItem(novaLista, 'Playlist PLS', mapa[k].nome || `Item ${k}`, mapa[k].link || '', '');
+      }
+    }
+    else {
+      for (let i = 0; i < linhas.length; i++) {
+        const urls = extrairURLsRapido(linhas[i], turbo);
+        for (let j = 0; j < urls.length; j++) {
+          adicionarItem(novaLista, 'Lista Simples', `Item ${novaLista.length + 1}`, urls[j], '');
+        }
+      }
+    }
+
+    dadosExtraidos = novaLista;
+
+    if (dadosExtraidos.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Nenhum item encontrado ou o conteúdo está vazio.';
+      linkGeradoBox.style.display = 'none';
+      categoriasBox.style.display = 'none';
+      return;
+    }
+
+    const tempoMs = Math.round(performance.now() - t0);
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Sucesso! ${dadosExtraidos.length} itens extraídos em ${tempoMs} ms.`;
+    controlesEl.style.display = 'flex';
+    tabelaContainer.style.display = 'block';
+    renderizarCategorias();
+    atualizarLinkGerado(dadosExtraidos);
+    renderizarTabela(dadosExtraidos);
+  }
+
+  function renderizarTabela(lista) {
+    const limite = modoTurboEl.checked ? 300 : 1000;
+    const fatia = lista.slice(0, limite);
+    const fragmentos = [];
+
+    for (let idx = 0; idx < fatia.length; idx++) {
+      const item = fatia[idx];
+      const escCat = escaparHTML(item.categoria);
+      const escNome = escaparHTML(item.nome);
+      const escLink = escaparHTML(item.link);
+      fragmentos.push(`
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${escCat}</td>
+          <td>${escNome}</td>
+          <td class="link-col" title="${escLink}">
+            <a href="${escLink}" target="_blank">${escLink}</a>
+          </td>
+        </tr>
+      `);
+    }
+
+    if (lista.length > limite) {
+      fragmentos.push(`
+        <tr>
+          <td colspan="4" style="text-align:center; color:#ff7b00;">
+            Mostrando os primeiros ${limite} de ${lista.length} itens (modo leve). O arquivo .M3U, CSV, TXT e JSON incluem todos os ${lista.length} itens filtrados!
+          </td>
+        </tr>
+      `);
+    }
+
+    tabelaCorpo.innerHTML = fragmentos.join('');
+  }
+
+  function escaparHTML(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[m]);
+  }
+
+  function baixarArquivo(conteudo, nomeArquivo, tipo) {
+    const blob = new Blob([conteudo], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nomeArquivo;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function baixarM3U() {
+    const lista = obterListaFiltrada();
+    if (lista.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Selecione pelo menos uma categoria com canais para baixar o .M3U.';
+      return;
+    }
+    const nome = (categoriasSelecionadas.size === contagemCategorias.size && !buscaInput.value.trim())
+      ? 'lista.m3u'
+      : 'lista_filtrada.m3u';
+    baixarArquivo(gerarConteudoM3U(lista), nome, 'audio/x-mpegurl;charset=utf-8;');
+  }
+
+  function baixarM3UPorCategoria() {
+    const cats = Array.from(categoriasSelecionadas);
+    if (cats.length === 0) {
+      statusEl.style.color = '#f44336';
+      statusEl.textContent = 'Marque pelo menos uma categoria para gerar as listas .M3U.';
+      return;
+    }
+
+    let gerados = 0;
+    cats.forEach((cat, idx) => {
+      const itensCat = dadosExtraidos.filter(item => item.categoria === cat);
+      if (itensCat.length === 0) return;
+      const nomeArq = `lista_${sanitizarNomeArquivo(cat)}.m3u`;
+      setTimeout(() => {
+        baixarArquivo(gerarConteudoM3U(itensCat), nomeArq, 'audio/x-mpegurl;charset=utf-8;');
+      }, idx * 250);
+      gerados++;
+    });
+
+    statusEl.style.color = '#4caf50';
+    statusEl.textContent = `Gerando ${gerados} arquivo(s) .M3U separados por categoria...`;
+  }
+
+  function baixarCSV() {
+    const lista = obterListaFiltrada();
+    let csv = '\uFEFFCategoria;Nome;Link;Logo\n';
+    lista.forEach(item => {
+      csv += `"${item.categoria.replace(/"/g, '""')}";"${item.nome.replace(/"/g, '""')}";"${item.link.replace(/"/g, '""')}";"${item.logo.replace(/"/g, '""')}"\n`;
+    });
+    baixarArquivo(csv, 'playlist_extraida.csv', 'text/csv;charset=utf-8;');
+  }
+
+  function baixarTXT() {
+    const lista = obterListaFiltrada();
+    const txt = lista.map(item =>
+      `[${item.categoria}] ${item.nome}\n${item.link}\n----------------------------------------`
+    ).join('\n');
+    baixarArquivo(txt, 'playlist_extraida.txt', 'text/plain;charset=utf-8;');
+  }
+
+  function baixarJSON() {
+    const lista = obterListaFiltrada();
+    const json = JSON.stringify(lista.map(({ categoria, nome, link, logo }) => ({ categoria, nome, link, logo })), null, 2);
+    baixarArquivo(json, 'playlist_extraida.json', 'application/json;charset=utf-8;');
+  }
+
+  function copiarLinks() {
+    const lista = obterListaFiltrada();
+    const links = lista.map(i => i.link).join('\n');
+    navigator.clipboard.writeText(links).then(() => {
+      alert(`${lista.length} links copiados para a área de transferência!`);
+    });
+  }
+</script>
+
+</body>
+</html>
     body {
       background-color: #121212;
       color: #f0f0f0;
